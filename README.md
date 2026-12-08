@@ -2,6 +2,25 @@
 
 WonderPark is an amusement park management platform built as a DevOps portfolio project. It brings visitor ticketing, ride information, and park operations together in one web application. The current version is a local-development demo; payments use Stripe test mode, not real charges.
 
+## Website preview
+
+<p align="center">
+  <img src="docs/screenshots/homepage.png" alt="WonderPark homepage with its carousel-inspired hero and park highlights" width="800">
+</p>
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/park-map.png" alt="Interactive map showing rides and current attraction details" width="420">
+      <br><em>Explore the park map and ride status.</em>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/rides.png" alt="Ride attraction cards with operating status and estimated wait times" width="420">
+      <br><em>Browse attractions and estimated waits.</em>
+    </td>
+  </tr>
+</table>
+
 ## How it works
 
 - **Visitors** can create an account, browse attractions and estimated waits, choose a ticket, and make a dated booking. After a successful test checkout, they can view their QR tickets and booking history.
