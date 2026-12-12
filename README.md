@@ -51,7 +51,7 @@ apps/
 You will need Node.js 20 or newer and PostgreSQL 15 or newer.
 
 1. Create a local PostgreSQL database.
-2. Copy `.env.example` to `.env` and configure the database connection and a strong local JWT secret. Optional integrations such as Stripe test checkout and Google admin sign-in require their own configuration.
+2. Copy `.env.example` to `.env` and configure the database connection, a strong local JWT secret, and the park's IANA time zone in `PARK_TIME_ZONE` (defaults to `America/New_York`). Optional integrations such as Stripe test checkout and Google admin sign-in require their own configuration.
 3. From the project root, install dependencies and start the app:
 
    ```powershell

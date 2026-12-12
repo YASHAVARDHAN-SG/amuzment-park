@@ -30,6 +30,7 @@ const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : undefined;
 const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
+const parkTimeZone = process.env.PARK_TIME_ZONE ?? "America/New_York";
 const googleClientId = process.env.GOOGLE_CLIENT_ID;
 const googleOAuthClient = new OAuth2Client();
 const totpEncryptionKey = getTotpEncryptionKey(process.env.TOTP_ENCRYPTION_KEY);
@@ -453,8 +454,8 @@ apiRouter.post("/bookings", requireAuth, async (req, res, next) => {
 
   try {
     const dateCheck = await pool.query<{ is_valid: boolean }>(
-      "SELECT $1::date >= CURRENT_DATE AS is_valid",
-      [input.data.visitDate]
+      "SELECT $1::date >= (NOW() AT TIME ZONE $2)::date AS is_valid",
+      [input.data.visitDate, parkTimeZone]
     );
     if (!dateCheck.rows[0]?.is_valid) {
       res.status(400).json({ error: "Choose a valid visit date from today onward." });
@@ -501,7 +502,7 @@ apiRouter.post("/bookings", requireAuth, async (req, res, next) => {
       await client.query(
         `INSERT INTO bookings
            (id, user_id, ticket_type_id, visit_date, quantity, total_cents, status, expires_at)
-         VALUES ($1, $2, $3, $4, $5, $6, 'pending', NOW() + INTERVAL '30 minutes')`,
+        VALUES ($1, $2, $3, $4, $5, $6, 'pending', NOW() + INTERVAL '32 minutes')`,
         [id, req.auth?.sub, selectedType.id, input.data.visitDate, input.data.quantity, totalCents]
       );
       return { id, ticketName: selectedType.name, totalCents } as const;
@@ -575,7 +576,7 @@ apiRouter.post("/bookings/:id/checkout", requireAuth, async (req, res, next) => 
           metadata: { bookingId: booking.id },
           success_url: `${webOrigin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
           cancel_url: `${webOrigin}/?checkout=cancelled`,
-          expires_at: Math.floor(Date.now() / 1000) + 30 * 60
+          expires_at: Math.floor(Date.now() / 1000) + 31 * 60
         },
         { idempotencyKey: `wonderpark-checkout-${booking.id}` }
       );
@@ -602,9 +603,12 @@ apiRouter.post("/bookings/:id/checkout", requireAuth, async (req, res, next) => 
 apiRouter.get("/me/bookings", requireAuth, async (req, res, next) => {
   try {
     const result = await pool.query(
-      `SELECT b.id, b.visit_date, b.quantity,
+      `SELECT b.id, b.visit_date::text AS visit_date, b.quantity,
               b.quantity * tt.admissions_per_pass AS guest_count,
-              b.total_cents, b.status, b.created_at,
+              b.total_cents,
+              CASE WHEN b.status = 'pending' AND b.expires_at <= NOW()
+                   THEN 'expired' ELSE b.status END AS status,
+              b.created_at,
               tt.name AS ticket_name,
               COALESCE(json_agg(json_build_object('id', t.id, 'token', t.token, 'usedAt', t.used_at))
                 FILTER (WHERE t.id IS NOT NULL), '[]'::json) AS tickets
@@ -634,17 +638,26 @@ apiRouter.post("/entries/validate", requireAuth, requireRole("operator", "admin"
         used_at: Date | null;
         status: string;
         is_visit_day: boolean;
+        is_admission_time: boolean;
       }>(
-        `SELECT t.id, t.used_at, b.status, (b.visit_date = CURRENT_DATE) AS is_visit_day
-         FROM tickets t JOIN bookings b ON b.id = t.booking_id
+        `SELECT t.id, t.used_at, b.status,
+                (b.visit_date = (NOW() AT TIME ZONE $2)::date) AS is_visit_day,
+                (tt.slug <> 'evening-pass'
+                  OR (NOW() AT TIME ZONE $2)::time >= TIME '16:00') AS is_admission_time
+         FROM tickets t
+         JOIN bookings b ON b.id = t.booking_id
+         JOIN ticket_types tt ON tt.id = b.ticket_type_id
          WHERE t.token = $1 FOR UPDATE OF t`,
-        [input.data.token]
+        [input.data.token, parkTimeZone]
       );
       const ticket = ticketResult.rows[0];
       if (!ticket) return { status: 404, error: "Ticket not found." } as const;
       if (ticket.status !== "confirmed") return { status: 409, error: "This ticket has not been paid for." } as const;
       if (!ticket.is_visit_day) {
         return { status: 409, error: "This ticket is not valid for today." } as const;
+      }
+      if (!ticket.is_admission_time) {
+        return { status: 409, error: "Twilight Pass admission starts at 4 PM." } as const;
       }
       if (ticket.used_at) return { status: 409, error: "This ticket has already been used." } as const;
 
@@ -668,7 +681,8 @@ apiRouter.get("/admin/summary", requireAuth, requireRole("admin"), async (_req, 
          WHERE b.status = 'confirmed'`
       ),
       pool.query<{ visitors_today: string }>(
-        "SELECT COUNT(*)::text AS visitors_today FROM entries WHERE entered_at::date = CURRENT_DATE"
+        "SELECT COUNT(*)::text AS visitors_today FROM entries WHERE (entered_at AT TIME ZONE $1)::date = (NOW() AT TIME ZONE $1)::date",
+        [parkTimeZone]
       ),
       pool.query(
         `SELECT id, slug, name, category, minimum_height_cm, status, estimated_wait_mins

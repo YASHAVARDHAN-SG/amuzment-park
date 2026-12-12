@@ -178,6 +178,11 @@ export default function App() {
     setPageMessage(`Welcome${result.user.name ? `, ${result.user.name}` : ""}!`);
   }
 
+  function closeAuth(): void {
+    setAuthOpen(false);
+    setSelectedTicket(null);
+  }
+
   async function submitAuth(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setSubmitting(true);
@@ -671,9 +676,9 @@ export default function App() {
 
       <AnimatePresence>
       {authOpen && (
-        <motion.div className="modal-backdrop" role="presentation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: prefersReducedMotion ? 0 : 0.18 }} onMouseDown={(event) => { if (event.target === event.currentTarget) setAuthOpen(false); }}>
+        <motion.div className="modal-backdrop" role="presentation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: prefersReducedMotion ? 0 : 0.18 }} onMouseDown={(event) => { if (event.target === event.currentTarget) closeAuth(); }}>
           <motion.section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" initial={prefersReducedMotion ? false : { opacity: 0, y: 18, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.98 }} transition={{ duration: prefersReducedMotion ? 0 : 0.24 }}>
-            <button className="modal-close" aria-label="Close" onClick={() => setAuthOpen(false)}>×</button>
+            <button className="modal-close" aria-label="Close" onClick={closeAuth}>×</button>
             <span className="modal-sparkle">✦</span>
             <p className="eyebrow">YOUR NEXT GREAT DAY</p>
             <h2 id="auth-title">

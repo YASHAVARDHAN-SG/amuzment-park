@@ -30,6 +30,7 @@ let baseUrl = "";
 let userId = "";
 let ticketTypeId = "";
 const email = `integration-${randomUUID()}@wonderpark.test`;
+const parkTimeZone = process.env.PARK_TIME_ZONE ?? "America/New_York";
 
 before(async () => {
   await initializeDatabase();
@@ -88,7 +89,8 @@ test("booking enforces capacity and a ticket QR can only be admitted once", asyn
     [ticketTypeId, `integration-${ticketTypeId}`, priceCents]
   );
   const dateResult = await pool.query<{ visit_date: string }>(
-    "SELECT (CURRENT_DATE + INTERVAL '30 days')::date::text AS visit_date"
+    "SELECT ((NOW() AT TIME ZONE $1)::date + 30)::text AS visit_date",
+    [parkTimeZone]
   );
   const visitDate = dateResult.rows[0]?.visit_date;
   assert.ok(visitDate, "a future test visit date is available");
@@ -115,6 +117,18 @@ test("booking enforces capacity and a ticket QR can only be admitted once", asyn
   });
   assert.equal(overCapacity.response.status, 409);
 
+  await pool.query(
+    "UPDATE bookings SET expires_at = NOW() - INTERVAL '1 minute' WHERE id = $1",
+    [bookingBody.booking.id]
+  );
+  const myBookings = await api("/me/bookings", { token: registrationBody.token });
+  assert.equal(myBookings.response.status, 200);
+  const listedBookings = (myBookings.body as { bookings: Array<{ id: string; visit_date: string; status: string }> }).bookings;
+  const listedBooking = listedBookings.find((item) => item.id === bookingBody.booking.id);
+  assert.ok(listedBooking, "the new booking appears in the visitor's booking list");
+  assert.match(listedBooking.visit_date, /^\d{4}-\d{2}-\d{2}$/, "visit dates are returned as date-only strings");
+  assert.equal(listedBooking.status, "expired", "expired pending bookings are reported as expired");
+
   await pool.query("UPDATE users SET role = 'operator' WHERE id = $1", [userId]);
   const login = await api("/auth/login", {
     method: "POST",
@@ -128,8 +142,8 @@ test("booking enforces capacity and a ticket QR can only be admitted once", asyn
   await pool.query(
     `INSERT INTO bookings
        (id, user_id, ticket_type_id, visit_date, quantity, total_cents, status, expires_at)
-     VALUES ($1, $2, $3, CURRENT_DATE, 1, $4, 'confirmed', NOW() + INTERVAL '1 day')`,
-    [ticketBookingId, userId, ticketTypeId, priceCents]
+     VALUES ($1, $2, $3, (NOW() AT TIME ZONE $5)::date, 1, $4, 'confirmed', NOW() + INTERVAL '1 day')`,
+    [ticketBookingId, userId, ticketTypeId, priceCents, parkTimeZone]
   );
   await pool.query(
     "INSERT INTO tickets (id, booking_id, token) VALUES ($1, $2, $3)",
