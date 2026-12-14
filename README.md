@@ -31,12 +31,14 @@ The visitor experience also includes an interactive park map and responsive layo
 
 ## Technology
 
-- **Frontend:** React, TypeScript, and Vite
+- **Frontend:** React, TypeScript, and Vite, with Motion and GSAP for interface and scroll animation, React Three Fiber for the interactive 3D park map, Lottie for ticket confirmation, and Rive for the animated response in the live first-stop planner
 - **API:** Node.js, Express, and TypeScript
 - **Database:** PostgreSQL
 - **Payments:** Stripe Checkout in test mode
 
 The app is the first phase of a larger cloud-native project. Containerization, infrastructure as code, CI/CD, orchestration, and monitoring are planned future work; cloud deployment is not included in this phase.
+
+The park planner uses Rive's public demo animation from `cdn.rive.app`; the 3D map and Lottie confirmation animation are bundled with the app. The planner remains usable if the external Rive animation cannot load.
 
 ## Project layout
 
@@ -59,7 +61,7 @@ You will need Node.js 20 or newer and PostgreSQL 15 or newer.
    npm run dev
    ```
 
-On first API startup, the database schema and example rides and ticket types are initialized. The web app runs at `http://localhost:5173`; the API health check is at `http://localhost:4000/api/health`.
+On first API startup, the database schema and example rides and ticket types are initialized. The web app runs at `http://localhost:5500`; the API health check is at `http://localhost:4000/api/health`.
 
 ## Project checks
 

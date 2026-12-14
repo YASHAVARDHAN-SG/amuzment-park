@@ -5,9 +5,10 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.json",
+    "db:migrate": "tsx src/migrate.ts",
     "admin:promote": "node scripts/promote-admin.mjs",
     "start": "node dist/index.js",
-    "test": "npm run build && node --test dist/admin-mfa.test.js dist/integration.test.js",
+    "test": "npm run build && node --test dist/admin-mfa.test.js dist/booking-policy.test.js dist/error-details.test.js dist/integration.test.js dist/server-lifecycle.test.js",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

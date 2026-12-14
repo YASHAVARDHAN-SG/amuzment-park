@@ -28,6 +28,7 @@ const [{ app }, { initializeDatabase, pool }, { createAdminMfaToken }, { generat
 let server: ReturnType<typeof app.listen> | undefined;
 let baseUrl = "";
 let userId = "";
+let operatorId = "";
 let ticketTypeId = "";
 const email = `integration-${randomUUID()}@wonderpark.test`;
 const parkTimeZone = process.env.PARK_TIME_ZONE ?? "America/New_York";
@@ -56,6 +57,7 @@ after(async () => {
     if (ticketTypeId) {
       await pool.query("DELETE FROM ticket_types WHERE id = $1", [ticketTypeId]);
     }
+    if (operatorId) await pool.query("DELETE FROM users WHERE id = $1", [operatorId]);
     await pool.query("DELETE FROM users WHERE id = $1", [userId]);
   }
   const runningServer = server;
@@ -80,6 +82,11 @@ test("booking enforces capacity and a ticket QR can only be admitted once", asyn
   const user = await pool.query<{ id: string }>("SELECT id FROM users WHERE email = $1", [email]);
   userId = user.rows[0]?.id ?? "";
   assert.ok(userId, "registration creates a database user");
+  assert.equal((await api("/staff/operators", {
+    method: "POST",
+    token: registrationBody.token,
+    body: JSON.stringify({ name: "Blocked Operator", email: `blocked-${email}`, password: "WonderPark-Test-Password-1" })
+  })).response.status, 403, "visitors cannot create operator accounts");
 
   ticketTypeId = randomUUID();
   const priceCents = 6400;
@@ -104,8 +111,13 @@ test("booking enforces capacity and a ticket QR can only be admitted once", asyn
     })
   });
   assert.equal(booking.response.status, 201);
-  const bookingBody = booking.body as { booking: { id: string; totalCents: number } };
+  const bookingBody = booking.body as {
+    booking: { id: string; totalCents: number; status: string; currency: string; expiresAt: string };
+  };
   assert.equal(bookingBody.booking.totalCents, priceCents);
+  assert.equal(bookingBody.booking.status, "pending");
+  assert.equal(bookingBody.booking.currency, "usd");
+  assert.ok(Date.parse(bookingBody.booking.expiresAt) > Date.now());
   const overCapacity = await api("/bookings", {
     method: "POST",
     token: registrationBody.token,
@@ -128,6 +140,23 @@ test("booking enforces capacity and a ticket QR can only be admitted once", asyn
   assert.ok(listedBooking, "the new booking appears in the visitor's booking list");
   assert.match(listedBooking.visit_date, /^\d{4}-\d{2}-\d{2}$/, "visit dates are returned as date-only strings");
   assert.equal(listedBooking.status, "expired", "expired pending bookings are reported as expired");
+
+  for (const offset of [31, 32, 33, 34]) {
+    const holdDateResult = await pool.query<{ visit_date: string }>(
+      "SELECT ($1::date + $2::integer)::text AS visit_date",
+      [visitDate, offset]
+    );
+    const hold = await api("/bookings", {
+      method: "POST",
+      token: registrationBody.token,
+      body: JSON.stringify({
+        ticketTypeId,
+        visitDate: holdDateResult.rows[0]?.visit_date,
+        quantity: 1
+      })
+    });
+    assert.equal(hold.response.status, offset === 34 ? 429 : 201);
+  }
 
   await pool.query("UPDATE users SET role = 'operator' WHERE id = $1", [userId]);
   const login = await api("/auth/login", {
@@ -204,6 +233,66 @@ test("booking enforces capacity and a ticket QR can only be admitted once", asyn
   });
   assert.equal(enrollment.response.status, 200);
   const adminToken = (enrollment.body as { token: string }).token;
+  const operatorCreation = await api("/staff/operators", {
+    method: "POST",
+    token: adminToken,
+    body: JSON.stringify({
+      name: "Integration Operator",
+      email: `operator-${email}`,
+      password: "WonderPark-Operator-Password-1"
+    })
+  });
+  assert.equal(operatorCreation.response.status, 201);
+  const operator = (operatorCreation.body as { user: { id: string; role: string } }).user;
+  operatorId = operator.id;
+  assert.equal(operator.role, "operator");
+  const operatorLogin = await api("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({
+      email: `operator-${email}`,
+      password: "WonderPark-Operator-Password-1"
+    })
+  });
+  assert.equal(operatorLogin.response.status, 200);
+  const createdOperatorToken = (operatorLogin.body as { token: string }).token;
+
+  const twilightType = await pool.query<{ id: string }>(
+    "SELECT id FROM ticket_types WHERE slug = 'evening-pass'"
+  );
+  const twilightTicketTypeId = twilightType.rows[0]?.id;
+  assert.ok(twilightTicketTypeId);
+  const parkNow = await pool.query<{ visit_date: string; before_admission: boolean }>(
+    `SELECT (NOW() AT TIME ZONE $1)::date::text AS visit_date,
+            (NOW() AT TIME ZONE $1)::time < TIME '16:00' AS before_admission`,
+    [parkTimeZone]
+  );
+  const twilightBookingId = randomUUID();
+  const twilightTicketId = randomUUID();
+  const twilightToken = randomUUID();
+  await pool.query(
+    `INSERT INTO bookings
+       (id, user_id, ticket_type_id, visit_date, quantity, total_cents, status, expires_at)
+     VALUES ($1, $2, $3, $4, 1, 3900, 'confirmed', NOW() + INTERVAL '1 day')`,
+    [twilightBookingId, userId, twilightTicketTypeId, parkNow.rows[0]?.visit_date]
+  );
+  await pool.query(
+    "INSERT INTO tickets (id, booking_id, token) VALUES ($1, $2, $3)",
+    [twilightTicketId, twilightBookingId, twilightToken]
+  );
+  const twilightAdmission = await api("/entries/validate", {
+    method: "POST",
+    token: createdOperatorToken,
+    body: JSON.stringify({ token: twilightToken })
+  });
+  assert.equal(
+    twilightAdmission.response.status,
+    parkNow.rows[0]?.before_admission ? 409 : 200,
+    "Twilight Pass admission follows park-local 4 PM"
+  );
+  if (parkNow.rows[0]?.before_admission) {
+    assert.deepEqual(twilightAdmission.body, { error: "Twilight Pass admission starts at 4 PM." });
+  }
+
   assert.equal((await api("/admin/summary", { token: adminToken })).response.status, 200);
   assert.equal(
     (await api("/admin/summary", { token: enrollmentChallenge })).response.status,
@@ -225,6 +314,28 @@ test("booking enforces capacity and a ticket QR can only be admitted once", asyn
     body: JSON.stringify({ code: nextCode })
   });
   assert.equal(replay.response.status, 401, "a TOTP time step can only be used once");
+});
+
+test("visitor registration and login share a per-IP rate limit", async () => {
+  let limited = false;
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    const result = await api("/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ name: "x", email: "invalid", password: "short" })
+    });
+    if (result.response.status === 429) {
+      limited = true;
+      break;
+    }
+    assert.equal(result.response.status, 400);
+  }
+  assert.ok(limited, "registration attempts are rate limited before input validation");
+
+  const login = await api("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email: "visitor@example.test", password: "wrong-password" })
+  });
+  assert.equal(login.response.status, 429, "login uses the same visitor authentication limit");
 });
 
 async function api(

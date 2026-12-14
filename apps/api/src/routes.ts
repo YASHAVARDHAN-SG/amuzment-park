@@ -23,13 +23,14 @@ import {
   getTotpEncryptionKey,
   verifyTotp
 } from "./admin-mfa.js";
+import { bookingHoldMinutes, getStripeCheckoutExpiresAt } from "./booking-policy.js";
 import { inTransaction, pool } from "./db.js";
 import type { AuthClaims } from "./types.js";
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 const stripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 const stripe = stripeSecretKey ? new Stripe(stripeSecretKey) : undefined;
-const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5173";
+const webOrigin = process.env.WEB_ORIGIN ?? "http://localhost:5500";
 const parkTimeZone = process.env.PARK_TIME_ZONE ?? "America/New_York";
 const googleClientId = process.env.GOOGLE_CLIENT_ID;
 const googleOAuthClient = new OAuth2Client();
@@ -41,6 +42,14 @@ const adminAuthRateLimit = rateLimit({
   legacyHeaders: false,
   message: { error: "Too many admin sign-in attempts. Please wait and try again." }
 });
+const visitorAuthRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1_000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many sign-in attempts. Please wait and try again." }
+});
+const maximumActiveBookingHolds = 3;
 
 export const apiRouter = Router();
 
@@ -53,7 +62,7 @@ apiRouter.get("/health", async (_req, res, next) => {
   }
 });
 
-apiRouter.post("/auth/register", async (req, res, next) => {
+apiRouter.post("/auth/register", visitorAuthRateLimit, async (req, res, next) => {
   const input = z.object({
     name: z.string().trim().min(2).max(100),
     email: z.string().trim().email().max(254),
@@ -90,7 +99,7 @@ apiRouter.post("/auth/register", async (req, res, next) => {
   }
 });
 
-apiRouter.post("/auth/login", async (req, res, next) => {
+apiRouter.post("/auth/login", visitorAuthRateLimit, async (req, res, next) => {
   const input = z.object({
     email: z.string().trim().email().max(254),
     password: z.string().min(1).max(72)
@@ -463,6 +472,26 @@ apiRouter.post("/bookings", requireAuth, async (req, res, next) => {
     }
 
     const booking = await inTransaction(async (client) => {
+      const account = await client.query(
+        "SELECT id FROM users WHERE id = $1 FOR UPDATE",
+        [req.auth?.sub]
+      );
+      if (!account.rowCount) {
+        return { status: 401, error: "Your account is no longer available. Sign in again." } as const;
+      }
+
+      const activeHolds = await client.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM bookings
+         WHERE user_id = $1 AND status = 'pending' AND expires_at > NOW()`,
+        [req.auth?.sub]
+      );
+      if (Number(activeHolds.rows[0]?.count ?? "0") >= maximumActiveBookingHolds) {
+        return {
+          status: 429,
+          error: "You already have three active booking holds. Complete checkout or wait for a hold to expire."
+        } as const;
+      }
+
       const ticketType = await client.query<{
         id: string;
         name: string;
@@ -476,7 +505,7 @@ apiRouter.post("/bookings", requireAuth, async (req, res, next) => {
       );
       const selectedType = ticketType.rows[0];
       if (!selectedType) {
-        return { error: "That ticket type is no longer available." } as const;
+        return { status: 409, error: "That ticket type is no longer available." } as const;
       }
 
       await client.query(
@@ -494,22 +523,37 @@ apiRouter.post("/bookings", requireAuth, async (req, res, next) => {
       );
       const alreadyReserved = Number(reserved.rows[0]?.quantity ?? "0");
       if (alreadyReserved + input.data.quantity * selectedType.admissions_per_pass > selectedType.daily_capacity) {
-        return { error: "Not enough tickets remain for that date. Try a smaller quantity or another ticket type." } as const;
+        return {
+          status: 409,
+          error: "Not enough tickets remain for that date. Try a smaller quantity or another ticket type."
+        } as const;
       }
 
       const id = randomUUID();
       const totalCents = selectedType.price_cents * input.data.quantity;
-      await client.query(
+      const created = await client.query<{ expires_at: Date }>(
         `INSERT INTO bookings
            (id, user_id, ticket_type_id, visit_date, quantity, total_cents, status, expires_at)
-        VALUES ($1, $2, $3, $4, $5, $6, 'pending', NOW() + INTERVAL '32 minutes')`,
-        [id, req.auth?.sub, selectedType.id, input.data.visitDate, input.data.quantity, totalCents]
+        VALUES ($1, $2, $3, $4, $5, $6, 'pending', NOW() + ($7 * INTERVAL '1 minute'))
+        RETURNING expires_at`,
+        [id, req.auth?.sub, selectedType.id, input.data.visitDate, input.data.quantity, totalCents, bookingHoldMinutes]
       );
-      return { id, ticketName: selectedType.name, totalCents } as const;
+      const expiresAt = created.rows[0]?.expires_at;
+      if (!expiresAt) {
+        throw new Error("Booking creation returned no expiry time");
+      }
+      return {
+        id,
+        status: "pending",
+        ticketName: selectedType.name,
+        totalCents,
+        currency: "usd",
+        expiresAt: expiresAt.toISOString()
+      } as const;
     });
 
-    if ("error" in booking) {
-      res.status(409).json({ error: booking.error });
+    if (typeof booking.status === "number") {
+      res.status(booking.status).json({ error: booking.error });
       return;
     }
     res.status(201).json({ booking });
@@ -539,17 +583,18 @@ apiRouter.post("/bookings/:id/checkout", requireAuth, async (req, res, next) => 
         total_cents: number;
         status: string;
         expires_at: Date;
+        database_now: Date;
         stripe_session_id: string | null;
       }>(
         `SELECT b.id, tt.name AS ticket_name, b.quantity, b.total_cents, b.status,
-                b.expires_at, b.stripe_session_id
+                b.expires_at, NOW() AS database_now, b.stripe_session_id
          FROM bookings b JOIN ticket_types tt ON tt.id = b.ticket_type_id
          WHERE b.id = $1 AND b.user_id = $2
          FOR UPDATE OF b`,
         [bookingId, req.auth?.sub]
       );
       const booking = result.rows[0];
-      if (!booking || booking.status !== "pending" || booking.expires_at <= new Date()) {
+      if (!booking || booking.status !== "pending" || booking.expires_at <= booking.database_now) {
         return { error: "This booking is unavailable or has expired. Please start a new booking." } as const;
       }
 
@@ -559,6 +604,11 @@ apiRouter.post("/bookings/:id/checkout", requireAuth, async (req, res, next) => 
           return { checkoutUrl: existingSession.url } as const;
         }
         return { error: "Checkout for this booking has already been completed or expired." } as const;
+      }
+
+      const stripeExpiresAt = getStripeCheckoutExpiresAt(booking.expires_at, booking.database_now);
+      if (stripeExpiresAt === null) {
+        return { error: "This booking is too close to expiry for Checkout. Please start a new booking." } as const;
       }
 
       const session = await stripe.checkout.sessions.create(
@@ -576,7 +626,7 @@ apiRouter.post("/bookings/:id/checkout", requireAuth, async (req, res, next) => 
           metadata: { bookingId: booking.id },
           success_url: `${webOrigin}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
           cancel_url: `${webOrigin}/?checkout=cancelled`,
-          expires_at: Math.floor(Date.now() / 1000) + 31 * 60
+          expires_at: stripeExpiresAt
         },
         { idempotencyKey: `wonderpark-checkout-${booking.id}` }
       );
@@ -696,6 +746,39 @@ apiRouter.get("/admin/summary", requireAuth, requireRole("admin"), async (_req, 
       rides: rides.rows
     });
   } catch (error) {
+    next(error);
+  }
+});
+
+apiRouter.post("/staff/operators", requireAuth, requireRole("admin"), async (req, res, next) => {
+  const input = z.object({
+    name: z.string().trim().min(2).max(100),
+    email: z.string().trim().email().max(254),
+    password: z.string().min(10).max(72)
+  }).safeParse(req.body);
+
+  if (!input.success) {
+    res.status(400).json({ error: "Enter a name, valid email, and password with at least 10 characters." });
+    return;
+  }
+
+  try {
+    const result = await pool.query<{ id: string; name: string; email: string; role: AuthClaims["role"] }>(
+      `INSERT INTO users (id, name, email, password_hash, role)
+       VALUES ($1, $2, $3, $4, 'operator')
+       RETURNING id, name, email, role`,
+      [randomUUID(), input.data.name, input.data.email.toLowerCase(), await hashPassword(input.data.password)]
+    );
+    const operator = result.rows[0];
+    if (!operator) {
+      throw new Error("Operator account creation returned no user");
+    }
+    res.status(201).json({ user: operator });
+  } catch (error) {
+    if (isPostgresError(error, "23505")) {
+      res.status(409).json({ error: "An account with that email already exists." });
+      return;
+    }
     next(error);
   }
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -6,6 +6,10 @@ import { GoogleLogin } from "@react-oauth/google";
 import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, ApiError } from "./api";
 import type { AdminSummary, Booking, Ride, TicketType, User } from "./types";
+
+const ParkMap3D = lazy(() => import("./ParkMap3D"));
+const ParkDayPlanner = lazy(() => import("./ParkDayPlanner"));
+const TicketLottie = lazy(() => import("./TicketLottie"));
 
 interface AuthResponse {
   token: string;
@@ -43,6 +47,31 @@ function localDateString(date: Date): string {
   return new Date(date.getTime() - offset).toISOString().slice(0, 10);
 }
 
+function useNearViewport() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    if (!("IntersectionObserver" in window)) {
+      setVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setVisible(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "220px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  return { ref, visible };
+}
+
 function loadStoredUser(): User | null {
   const stored = sessionStorage.getItem("wonderpark-user");
   const token = sessionStorage.getItem("wonderpark-token");
@@ -66,6 +95,8 @@ function loadStoredUser(): User | null {
 
 export default function App() {
   const appRef = useRef<HTMLDivElement>(null);
+  const mapViewport = useNearViewport();
+  const plannerViewport = useNearViewport();
   const prefersReducedMotion = useReducedMotion();
   const [ticketTypes, setTicketTypes] = useState<TicketType[]>([]);
   const [rides, setRides] = useState<Ride[]>([]);
@@ -181,6 +212,13 @@ export default function App() {
   function closeAuth(): void {
     setAuthOpen(false);
     setSelectedTicket(null);
+  }
+
+  function focusRideOnMap(rideId: string): void {
+    setActiveRideId(rideId);
+    document.getElementById("park-map")?.scrollIntoView({
+      behavior: prefersReducedMotion ? "auto" : "smooth"
+    });
   }
 
   async function submitAuth(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -353,6 +391,17 @@ export default function App() {
   const averageWait = openRides.length
     ? Math.round(openRides.reduce((total, ride) => total + ride.estimated_wait_mins, 0) / openRides.length)
     : null;
+  const heroCopyVariants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: { staggerChildren: prefersReducedMotion ? 0 : 0.12, delayChildren: 0.1 }
+    }
+  };
+  const heroPieceVariants = {
+    hidden: { opacity: 0, y: prefersReducedMotion ? 0 : 18 },
+    visible: { opacity: 1, y: 0, transition: { duration: prefersReducedMotion ? 0 : 0.55, ease: "easeOut" as const } }
+  };
 
   useEffect(() => {
     if (!appRef.current || prefersReducedMotion) return;
@@ -414,7 +463,7 @@ export default function App() {
         )}
         {checkoutCancelled && (
           <motion.div className="notice" role="status" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}>
-            <span>Checkout was cancelled. Your reservation is held for 30 minutes; continue payment from My bookings.</span>
+            <span>Checkout was cancelled. Your reservation is held for 32 minutes; continue payment from My bookings.</span>
           </motion.div>
         )}
 
@@ -423,15 +472,15 @@ export default function App() {
             <img className="hero-image" src="/images/swing-ride.jpg" alt="" />
             <div className="hero-shade" />
           </div>
-          <div className="hero-copy">
-            <p className="eyebrow"><span className="sparkle">✦</span> A PLACE TO FEEL WONDER AGAIN</p>
-            <h1>Come for the thrills.<br /><em>Stay for the wonder.</em></h1>
-            <p className="hero-description">A little more laughter. A little less ordinary. Make room for the kind of day you’ll talk about long after the lights go out.</p>
-            <div className="hero-actions">
+          <motion.div className="hero-copy" variants={heroCopyVariants} initial="hidden" animate="visible">
+            <motion.p className="eyebrow" variants={heroPieceVariants}><span className="sparkle">✦</span> A PLACE TO FEEL WONDER AGAIN</motion.p>
+            <motion.h1 variants={heroPieceVariants}>Come for the thrills.<br /><em>Stay for the wonder.</em></motion.h1>
+            <motion.p className="hero-description" variants={heroPieceVariants}>A little more laughter. A little less ordinary. Make room for the kind of day you’ll talk about long after the lights go out.</motion.p>
+            <motion.div className="hero-actions" variants={heroPieceVariants}>
               <a className="button button-coral" href="#tickets">Plan your visit <span aria-hidden="true">→</span></a>
               <a className="hero-secondary-link" href="#rides">Discover the park <span aria-hidden="true">↓</span></a>
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
           <div className="hero-caption">
             <span className="hero-caption-line" />
             <span>One park. A thousand little stories.</span>
@@ -465,8 +514,8 @@ export default function App() {
             <span className="test-payment-note">Secure checkout · Stripe test mode</span>
           </div>
           {loading ? (
-            <motion.div className="ticket-loading-grid" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-              {[0, 1, 2].map((item) => <div className="ticket-skeleton" key={item}><span /><span /><span /></div>)}
+            <motion.div className="ticket-loading-grid" role="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+              <span className="ticket-loading-orbit" aria-hidden="true">✦</span>
               <span className="loading-caption">Getting the park ready…</span>
             </motion.div>
           ) : (
@@ -497,6 +546,13 @@ export default function App() {
               {ticketTypes.length === 0 && <div className="empty-state">Ticket options will appear here once the API is connected.</div>}
             </div>
           )}
+          <div className="day-planner-slot" ref={plannerViewport.ref}>
+            {plannerViewport.visible ? (
+              <Suspense fallback={<div className="day-planner day-planner-loading">Loading your ride planner…</div>}>
+                <ParkDayPlanner rides={rides} loading={loading} onSelectRide={focusRideOnMap} />
+              </Suspense>
+            ) : <div className="day-planner day-planner-loading">Your ride planner is just around the bend…</div>}
+          </div>
         </section>
 
         <section className="section map-section reveal-section" id="park-map">
@@ -506,14 +562,18 @@ export default function App() {
           </div>
           <div className="map-layout">
             <div className="park-map" role="group" aria-label="Interactive park map">
-              <svg className="map-paths" viewBox="0 0 800 440" aria-hidden="true">
-                <path d="M22 248 C122 250 128 111 240 129 S365 205 436 132 S586 67 776 112" />
-                <path d="M22 248 C112 258 174 338 262 317 S399 246 477 310 S645 361 776 280" />
-                <path d="M240 129 C280 212 314 283 262 317" />
-                <path d="M436 132 C457 190 443 256 477 310" />
-              </svg>
-              <div className="map-water map-water-one" />
-              <div className="map-water map-water-two" />
+              <div className="park-map-viewport" ref={mapViewport.ref}>
+                {mapViewport.visible ? (
+                  <Suspense fallback={<div className="park-map-fallback">Building your park map…</div>}>
+                    <ParkMap3D
+                      rides={rides}
+                      activeRideId={activeRide?.id ?? null}
+                      reducedMotion={Boolean(prefersReducedMotion)}
+                      onSelectRide={setActiveRideId}
+                    />
+                  </Suspense>
+                ) : <div className="park-map-fallback">Your map is ready to explore.</div>}
+              </div>
               <span className="map-landmark map-gate"><i>⌂</i><small>MAIN GATE</small></span>
               <span className="map-landmark map-gardens"><i>✿</i><small>GARDENS</small></span>
               <span className="map-landmark map-food"><i>♨</i><small>THE BOARDWALK</small></span>
@@ -534,6 +594,7 @@ export default function App() {
               })}
               <span className="map-compass" aria-hidden="true">N <b>↑</b></span>
               <span className="map-legend"><i /> Open <i className="legend-closed" /> Closed</span>
+              <span className="map-interaction-hint">Tap a ride to explore</span>
             </div>
             <aside className="map-detail" aria-live="polite">
               {activeRide ? (
@@ -606,7 +667,14 @@ export default function App() {
                 Refresh bookings <span aria-hidden="true">↻</span>
               </button>
             </div>
-            {checkoutSucceeded && <motion.div className="inline-success" role="status" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>You returned from checkout. Tickets appear here only after payment confirmation.</motion.div>}
+            {checkoutSucceeded && (
+              <motion.div className="inline-success" role="status" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
+                <Suspense fallback={<span className="ticket-confirmation-fallback" aria-hidden="true">✓</span>}>
+                  <TicketLottie reducedMotion={Boolean(prefersReducedMotion)} />
+                </Suspense>
+                <span>You returned from checkout. Tickets appear here only after payment confirmation.</span>
+              </motion.div>
+            )}
             {bookings.length === 0 ? (
               <div className="empty-bookings"><span>✦</span><p>Your next park day is waiting.</p><a href="#tickets">Explore tickets →</a></div>
             ) : (
