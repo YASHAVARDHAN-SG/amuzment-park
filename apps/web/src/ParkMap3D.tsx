@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
 import { CatmullRomCurve3, Group, MathUtils, Vector3, type Camera } from "three";
@@ -69,6 +70,33 @@ const HOME_RADIUS = 11.5;
 const MIN_RADIUS = 6.5;
 const MAX_RADIUS = 17;
 
+=======
+import { Canvas, useFrame } from "@react-three/fiber";
+import { useMemo, useRef } from "react";
+import { CatmullRomCurve3, Group, Vector3 } from "three";
+import type { Ride } from "./types";
+
+const ridePositions: Array<[number, number]> = [
+  [-2.25, -1.25],
+  [-0.65, -1.55],
+  [2.2, -1.05],
+  [1.8, 1.15],
+  [0.05, 1.35],
+  [-2.2, 0.75]
+];
+
+const paths = new CatmullRomCurve3([
+  new Vector3(-3.2, 0.08, -0.5),
+  new Vector3(-2.2, 0.08, -1.7),
+  new Vector3(-0.4, 0.08, -1.3),
+  new Vector3(1.25, 0.08, -1.8),
+  new Vector3(3.1, 0.08, -0.5),
+  new Vector3(2.1, 0.08, 1.5),
+  new Vector3(0, 0.08, 1.8),
+  new Vector3(-2.7, 0.08, 1.1)
+]);
+
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
 interface ParkMap3DProps {
   rides: Ride[];
   activeRideId: string | null;
@@ -76,6 +104,7 @@ interface ParkMap3DProps {
   onSelectRide: (rideId: string) => void;
 }
 
+<<<<<<< HEAD
 interface OrbitApi {
   zoom: (factor: number) => void;
   reset: () => void;
@@ -259,6 +288,8 @@ function OrbitCamera({ handle, focusX, focusZ, reducedMotion }: {
   return null;
 }
 
+=======
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
 interface RideLandmarkProps {
   ride: Ride;
   index: number;
@@ -270,6 +301,7 @@ interface RideLandmarkProps {
 function RideLandmark({ ride, index, active, reducedMotion, onSelect }: RideLandmarkProps) {
   const group = useRef<Group>(null);
   const wheel = useRef<Group>(null);
+<<<<<<< HEAD
   const ring = useRef<Group>(null);
   const [hovered, setHovered] = useState(false);
   const { gl } = useThree();
@@ -297,11 +329,30 @@ function RideLandmark({ ride, index, active, reducedMotion, onSelect }: RideLand
     }
   });
 
+=======
+  const [x, z] = ridePositions[index % ridePositions.length] ?? [0, 0];
+
+  useFrame((state, delta) => {
+    if (group.current && !reducedMotion) {
+      group.current.position.y = 0.2 + Math.sin(state.clock.elapsedTime * 1.5 + index) * 0.045;
+      const targetScale = active ? 1.13 : 1;
+      group.current.scale.lerp(new Vector3(targetScale, targetScale, targetScale), delta * 6);
+    }
+    if (wheel.current && !reducedMotion) wheel.current.rotation.z += delta * 0.16;
+  });
+
+  const onClick = (event: { stopPropagation: () => void }): void => {
+    event.stopPropagation();
+    onSelect(ride.id);
+  };
+
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
   const color = active ? "#e8795f" : ride.status === "open" ? "#315d50" : "#b58a54";
 
   return (
     <group
       ref={group}
+<<<<<<< HEAD
       position={[x, 0.06, z]}
       onClick={(event) => {
         event.stopPropagation();
@@ -316,10 +367,20 @@ function RideLandmark({ ride, index, active, reducedMotion, onSelect }: RideLand
       <mesh position={[0, 0.1, 0]} scale={[0.54, 0.08, 0.42]} receiveShadow>
         <sphereGeometry args={[1, 20, 12]} />
         <meshStandardMaterial color={active ? "#ffe0a6" : "#e8f0e0"} roughness={0.9} />
+=======
+      position={[x, 0.2, z]}
+      onClick={onClick}
+      onPointerOver={(event) => event.stopPropagation()}
+    >
+      <mesh position={[0, 0.1, 0]} scale={[0.54, 0.08, 0.42]}>
+        <sphereGeometry args={[1, 20, 12]} />
+        <meshStandardMaterial color={active ? "#ffe0a6" : "#dce8d3"} />
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
       </mesh>
       {index % 3 === 0 ? (
         <>
           <group ref={wheel} position={[0, 1.12, 0]}>
+<<<<<<< HEAD
             <mesh castShadow>
               <torusGeometry args={[0.57, 0.04, 8, 28]} />
               <meshStandardMaterial color={color} />
@@ -329,10 +390,22 @@ function RideLandmark({ ride, index, active, reducedMotion, onSelect }: RideLand
               <meshStandardMaterial color={color} />
             </mesh>
             <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+=======
+            <mesh>
+              <torusGeometry args={[0.57, 0.035, 8, 28]} />
+              <meshStandardMaterial color={color} />
+            </mesh>
+            <mesh>
+              <cylinderGeometry args={[0.035, 0.035, 1.12, 8]} />
+              <meshStandardMaterial color={color} />
+            </mesh>
+            <mesh rotation={[0, 0, Math.PI / 2]}>
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
               <cylinderGeometry args={[0.035, 0.035, 1.12, 8]} />
               <meshStandardMaterial color={color} />
             </mesh>
             <mesh>
+<<<<<<< HEAD
               <sphereGeometry args={[0.1, 12, 12]} />
               <meshStandardMaterial color="#f1c979" emissive="#e8bd73" emissiveIntensity={0.35} />
             </mesh>
@@ -342,47 +415,86 @@ function RideLandmark({ ride, index, active, reducedMotion, onSelect }: RideLand
             <meshStandardMaterial color="#456c58" />
           </mesh>
           <mesh position={[0.22, 0.55, 0]} rotation={[0, 0, 0.18]} castShadow>
+=======
+              <sphereGeometry args={[0.09, 12, 12]} />
+              <meshStandardMaterial color="#f1c979" />
+            </mesh>
+          </group>
+          <mesh position={[-0.22, 0.55, 0]} rotation={[0, 0, -0.18]}>
+            <cylinderGeometry args={[0.04, 0.07, 0.95, 8]} />
+            <meshStandardMaterial color="#456c58" />
+          </mesh>
+          <mesh position={[0.22, 0.55, 0]} rotation={[0, 0, 0.18]}>
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
             <cylinderGeometry args={[0.04, 0.07, 0.95, 8]} />
             <meshStandardMaterial color="#456c58" />
           </mesh>
         </>
       ) : index % 3 === 1 ? (
         <>
+<<<<<<< HEAD
           <mesh position={[0, 0.52, 0]} castShadow>
             <cylinderGeometry args={[0.24, 0.28, 0.82, 16]} />
             <meshStandardMaterial color="#e7ad61" />
           </mesh>
           <mesh position={[0, 1.02, 0]} castShadow>
+=======
+          <mesh position={[0, 0.52, 0]}>
+            <cylinderGeometry args={[0.24, 0.28, 0.82, 16]} />
+            <meshStandardMaterial color="#e7ad61" />
+          </mesh>
+          <mesh position={[0, 1.02, 0]}>
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
             <coneGeometry args={[0.46, 0.3, 8]} />
             <meshStandardMaterial color={color} />
           </mesh>
           <mesh position={[0, 1.2, 0]}>
             <sphereGeometry args={[0.08, 12, 12]} />
+<<<<<<< HEAD
             <meshStandardMaterial color="#f7dfaa" emissive="#e8bd73" emissiveIntensity={0.3} />
+=======
+            <meshStandardMaterial color="#f7dfaa" />
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
           </mesh>
         </>
       ) : (
         <>
+<<<<<<< HEAD
           <mesh position={[0, 0.52, 0]} castShadow>
             <cylinderGeometry args={[0.12, 0.14, 0.9, 12]} />
             <meshStandardMaterial color="#d78162" />
           </mesh>
           <mesh position={[0, 0.98, 0]} castShadow>
+=======
+          <mesh position={[0, 0.52, 0]}>
+            <cylinderGeometry args={[0.12, 0.14, 0.9, 12]} />
+            <meshStandardMaterial color="#d78162" />
+          </mesh>
+          <mesh position={[0, 0.98, 0]}>
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
             <coneGeometry args={[0.52, 0.28, 10]} />
             <meshStandardMaterial color={color} />
           </mesh>
         </>
       )}
+<<<<<<< HEAD
       <group ref={ring} position={[0, 0.05, 0]} rotation={[-Math.PI / 2, 0, 0]}>
         <mesh>
           <ringGeometry args={[active ? 0.72 : 0.62, active ? 0.86 : 0.68, 40]} />
           <meshBasicMaterial color={active ? "#e8795f" : "#315d50"} transparent opacity={active ? 0.9 : 0.35} />
         </mesh>
       </group>
+=======
+      <mesh position={[0, 0.08, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.62, 24]} />
+        <meshBasicMaterial color={active ? "#e8795f" : "#315d50"} transparent opacity={0.12} />
+      </mesh>
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
     </group>
   );
 }
 
+<<<<<<< HEAD
 function FerrisWheel({ reducedMotion }: { reducedMotion: boolean }) {
   const wheel = useRef<Group>(null);
   useFrame((_, delta) => {
@@ -639,10 +751,50 @@ function ParkScenery({ reducedMotion }: { reducedMotion: boolean }) {
         <ringGeometry args={[1.55, 1.62, 64]} />
         <meshBasicMaterial color="#ffffff" transparent opacity={0.28} />
       </mesh>
+=======
+function ParkScenery() {
+  return (
+    <>
+      <mesh position={[0, -0.2, 0]} receiveShadow>
+        <boxGeometry args={[7.3, 0.35, 4.9]} />
+        <meshStandardMaterial color="#dce8d2" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, -0.015, 0]}>
+        <boxGeometry args={[7.05, 0.08, 4.65]} />
+        <meshStandardMaterial color="#a8c99e" roughness={1} />
+      </mesh>
+      <mesh position={[2.75, 0.035, 1.25]} rotation={[-Math.PI / 2, 0, -0.3]} scale={[0.72, 0.43, 1]}>
+        <circleGeometry args={[1, 32]} />
+        <meshStandardMaterial color="#91c8c0" roughness={0.35} />
+      </mesh>
+      <mesh position={[-2.9, 0.04, -1.65]} rotation={[-Math.PI / 2, 0, 0.2]} scale={[0.36, 0.65, 1]}>
+        <circleGeometry args={[1, 24]} />
+        <meshStandardMaterial color="#91c8c0" roughness={0.35} />
+      </mesh>
+      <mesh position={[0, 0.06, 0]}>
+        <tubeGeometry args={[paths, 80, 0.09, 8, false]} />
+        <meshStandardMaterial color="#f4d9a8" roughness={0.8} />
+      </mesh>
+      {[
+        [-3.1, -1.9], [-1.4, -1.9], [0.8, -1.95], [3.05, 0.75], [-3, 1.65], [0.9, 1.95]
+      ].map(([x, z], index) => (
+        <group key={index} position={[x ?? 0, 0, z ?? 0]}>
+          <mesh position={[0, 0.2, 0]}>
+            <cylinderGeometry args={[0.055, 0.08, 0.4, 7]} />
+            <meshStandardMaterial color="#8f694c" />
+          </mesh>
+          <mesh position={[0, 0.5, 0]}>
+            <sphereGeometry args={[0.27, 12, 10]} />
+            <meshStandardMaterial color={index % 2 ? "#5d9568" : "#76a872"} />
+          </mesh>
+        </group>
+      ))}
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
     </>
   );
 }
 
+<<<<<<< HEAD
 function ParkScene({ rides, activeRideId, reducedMotion, onSelectRide, orbit, focusX, focusZ }: ParkMap3DProps & {
   orbit: OrbitHandle;
   focusX: number;
@@ -655,10 +807,27 @@ function ParkScene({ rides, activeRideId, reducedMotion, onSelectRide, orbit, fo
     if (!park.current || reducedMotion) return;
     park.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.2) * 0.04;
     park.current.position.y = Math.sin(state.clock.elapsedTime * 0.4) * 0.025;
+=======
+function ParkScene({ rides, activeRideId, reducedMotion, onSelectRide }: ParkMap3DProps) {
+  const park = useRef<Group>(null);
+  const rideList = useMemo(() => rides.slice(0, ridePositions.length), [rides]);
+
+  useFrame((state) => {
+    if (park.current && !reducedMotion) {
+      park.current.rotation.y = Math.sin(state.clock.elapsedTime * 0.2) * 0.035;
+      park.current.rotation.x = -0.035 + Math.sin(state.clock.elapsedTime * 0.16) * 0.012;
+      park.current.position.y = Math.sin(state.clock.elapsedTime * 0.4) * 0.025;
+    }
+    if (park.current && reducedMotion) {
+      park.current.rotation.set(-0.035, 0, 0);
+      park.current.position.y = 0;
+    }
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
   });
 
   return (
     <>
+<<<<<<< HEAD
       <hemisphereLight args={["#fff6e4", "#78957f", 0.95]} />
       <ambientLight intensity={0.35} />
       <directionalLight
@@ -677,6 +846,12 @@ function ParkScene({ rides, activeRideId, reducedMotion, onSelectRide, orbit, fo
       <OrbitCamera handle={orbit} focusX={focusX} focusZ={focusZ} reducedMotion={reducedMotion} />
       <group ref={park}>
         <ParkScenery reducedMotion={reducedMotion} />
+=======
+      <ambientLight intensity={1.35} />
+      <directionalLight position={[4, 8, 5]} intensity={2} />
+      <group ref={park}>
+        <ParkScenery />
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
         {rideList.map((ride, index) => (
           <RideLandmark
             key={ride.id}
@@ -693,6 +868,7 @@ function ParkScene({ rides, activeRideId, reducedMotion, onSelectRide, orbit, fo
 }
 
 export default function ParkMap3D(props: ParkMap3DProps) {
+<<<<<<< HEAD
   const orbit = useRef<OrbitApi | null>(null);
   const activeIndex = props.rides.findIndex((ride) => ride.id === props.activeRideId);
   const focus = RIDE_POSITIONS[Math.max(0, activeIndex) % RIDE_POSITIONS.length] ?? [0, 0];
@@ -718,5 +894,18 @@ export default function ParkMap3D(props: ParkMap3DProps) {
         <button type="button" className="map-reset" onClick={() => orbit.current?.reset()}>Reset view</button>
       </div>
     </div>
+=======
+  return (
+    <Canvas
+      className="park-map-canvas"
+      dpr={[1, 1.5]}
+      frameloop={props.reducedMotion ? "demand" : "always"}
+      camera={{ position: [7, 8, 10], fov: 38 }}
+      gl={{ alpha: true, antialias: true }}
+      fallback={<div className="park-map-fallback">Your map is ready to explore.</div>}
+    >
+      <ParkScene {...props} />
+    </Canvas>
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
   );
 }

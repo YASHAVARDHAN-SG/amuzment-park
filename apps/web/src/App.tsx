@@ -1,11 +1,18 @@
+<<<<<<< HEAD
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
+=======
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { GoogleLogin } from "@react-oauth/google";
 import { QRCodeSVG } from "qrcode.react";
 import { apiRequest, ApiError } from "./api";
+<<<<<<< HEAD
 import Tilt3D from "./components/Tilt3D";
+=======
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
 import type { AdminSummary, Booking, Ride, TicketType, User } from "./types";
 
 const ParkMap3D = lazy(() => import("./ParkMap3D"));
@@ -34,6 +41,18 @@ const rideImages = [
   { src: "/images/coastal-wheel.jpg", alt: "A Ferris wheel above the coast" },
   { src: "/images/carousel-night.jpg", alt: "A carousel illuminated after dark" }
 ];
+<<<<<<< HEAD
+=======
+const rideMapPositions = [
+  { left: 23, top: 31 },
+  { left: 49, top: 22 },
+  { left: 76, top: 38 },
+  { left: 63, top: 71 },
+  { left: 35, top: 70 },
+  { left: 16, top: 59 }
+];
+
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
 function localDateString(date: Date): string {
   const offset = date.getTimezoneOffset() * 60_000;
   return new Date(date.getTime() - offset).toISOString().slice(0, 10);
@@ -87,7 +106,10 @@ function loadStoredUser(): User | null {
 
 export default function App() {
   const appRef = useRef<HTMLDivElement>(null);
+<<<<<<< HEAD
   const heroRef = useRef<HTMLElement>(null);
+=======
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
   const mapViewport = useNearViewport();
   const plannerViewport = useNearViewport();
   const prefersReducedMotion = useReducedMotion();
@@ -207,6 +229,7 @@ export default function App() {
     setSelectedTicket(null);
   }
 
+<<<<<<< HEAD
   function handleHeroPointer(event: ReactPointerEvent<HTMLElement>): void {
     if (prefersReducedMotion || event.pointerType === "touch" || !heroRef.current) return;
     const rect = heroRef.current.getBoundingClientRect();
@@ -222,6 +245,8 @@ export default function App() {
     heroRef.current?.style.setProperty("--hero-y", "0");
   }
 
+=======
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
   function focusRideOnMap(rideId: string): void {
     setActiveRideId(rideId);
     document.getElementById("park-map")?.scrollIntoView({
@@ -417,7 +442,10 @@ export default function App() {
     const context = gsap.context(() => {
       gsap.to(".hero-image", {
         yPercent: 12,
+<<<<<<< HEAD
         scale: 1.06,
+=======
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
         ease: "none",
         scrollTrigger: { trigger: ".hero", start: "top top", end: "bottom top", scrub: true }
       });
@@ -476,6 +504,7 @@ export default function App() {
           </motion.div>
         )}
 
+<<<<<<< HEAD
         <section className="hero" ref={heroRef} onPointerMove={handleHeroPointer} onPointerLeave={resetHeroPointer}>
           <div className="hero-background" aria-hidden="true">
             <img className="hero-image" src="/images/swing-ride.jpg" alt="" />
@@ -500,6 +529,13 @@ export default function App() {
             </div>
           </div>
           <div className="hero-copy-stage">
+=======
+        <section className="hero">
+          <div className="hero-background" aria-hidden="true">
+            <img className="hero-image" src="/images/swing-ride.jpg" alt="" />
+            <div className="hero-shade" />
+          </div>
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
           <motion.div className="hero-copy" variants={heroCopyVariants} initial="hidden" animate="visible">
             <motion.p className="eyebrow" variants={heroPieceVariants}><span className="sparkle">✦</span> A PLACE TO FEEL WONDER AGAIN</motion.p>
             <motion.h1 variants={heroPieceVariants}>Come for the thrills.<br /><em>Stay for the wonder.</em></motion.h1>
@@ -509,7 +545,10 @@ export default function App() {
               <a className="hero-secondary-link" href="#rides">Discover the park <span aria-hidden="true">↓</span></a>
             </motion.div>
           </motion.div>
+<<<<<<< HEAD
           </div>
+=======
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
           <div className="hero-caption">
             <span className="hero-caption-line" />
             <span>One park. A thousand little stories.</span>
@@ -550,10 +589,20 @@ export default function App() {
           ) : (
             <div className="ticket-grid">
               {ticketTypes.map((ticket, index) => (
+<<<<<<< HEAD
                 <Tilt3D
                   className={`ticket-card ticket-card-${index + 1}`}
                   key={ticket.id}
                   delay={index * 0.08}
+=======
+                <motion.article
+                  className={`ticket-card ticket-card-${index + 1}`}
+                  key={ticket.id}
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.45, delay: index * 0.08 }}
+                  whileHover={prefersReducedMotion ? undefined : { y: -5 }}
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
                 >
                   <div className="ticket-card-top">
                     <span className="ticket-icon">{index === 0 ? "☼" : index === 1 ? "✿" : "☾"}</span>
@@ -567,7 +616,11 @@ export default function App() {
                     {submitting && selectedTicket?.id === ticket.id ? "Starting checkout…" : "Choose this ticket"} <span aria-hidden="true">→</span>
                   </button>
                   <div className="ticket-footnote">Capacity-limited · Select a date above</div>
+<<<<<<< HEAD
                 </Tilt3D>
+=======
+                </motion.article>
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
               ))}
               {ticketTypes.length === 0 && <div className="empty-state">Ticket options will appear here once the API is connected.</div>}
             </div>
@@ -600,9 +653,33 @@ export default function App() {
                   </Suspense>
                 ) : <div className="park-map-fallback">Your map is ready to explore.</div>}
               </div>
+<<<<<<< HEAD
               <span className="map-compass" aria-hidden="true">N <b>↑</b></span>
               <span className="map-legend"><i /> Open <i className="legend-closed" /> Closed</span>
               <span className="map-interaction-hint">Drag to rotate · Scroll to zoom · Click a ride</span>
+=======
+              <span className="map-landmark map-gate"><i>⌂</i><small>MAIN GATE</small></span>
+              <span className="map-landmark map-gardens"><i>✿</i><small>GARDENS</small></span>
+              <span className="map-landmark map-food"><i>♨</i><small>THE BOARDWALK</small></span>
+              {rides.map((ride, index) => {
+                const position = rideMapPositions[index % rideMapPositions.length];
+                return (
+                  <button
+                    className={`map-pin ${activeRide?.id === ride.id ? "active" : ""} ${ride.status}`}
+                    key={ride.id}
+                    style={{ left: `${position.left}%`, top: `${position.top}%` }}
+                    onClick={() => setActiveRideId(ride.id)}
+                    aria-label={`${ride.name}, ${ride.status}, ${ride.status === "open" ? `${ride.estimated_wait_mins} minute wait` : "not operating"}`}
+                    aria-pressed={activeRide?.id === ride.id}
+                  >
+                    <span>{String(index + 1).padStart(2, "0")}</span>
+                  </button>
+                );
+              })}
+              <span className="map-compass" aria-hidden="true">N <b>↑</b></span>
+              <span className="map-legend"><i /> Open <i className="legend-closed" /> Closed</span>
+              <span className="map-interaction-hint">Tap a ride to explore</span>
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
             </div>
             <aside className="map-detail" aria-live="polite">
               {activeRide ? (
@@ -640,11 +717,22 @@ export default function App() {
           </div>
           <div className="ride-grid">
             {rides.map((ride, index) => (
+<<<<<<< HEAD
               <Tilt3D
                 className={`ride-card ride-card-${index + 1}`}
                 key={ride.id}
                 delay={(index % 4) * 0.06}
                 revealOnScroll
+=======
+              <motion.article
+                className={`ride-card ride-card-${index + 1}`}
+                key={ride.id}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.45, delay: (index % 4) * 0.06 }}
+                whileHover={prefersReducedMotion ? undefined : { y: -6, rotateX: 1 }}
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
               >
                 <div className="ride-art">
                   <img src={rideImages[index % rideImages.length].src} alt={rideImages[index % rideImages.length].alt} loading="lazy" />
@@ -655,7 +743,11 @@ export default function App() {
                   <div><span className="ride-category">{ride.category}{ride.minimum_height_cm ? ` · ${ride.minimum_height_cm}+ cm` : ""}</span><h3>{ride.name}</h3></div>
                   <div className="wait-time"><strong>{ride.status === "open" ? `${ride.estimated_wait_mins}` : "—"}</strong><small>{ride.status === "open" ? "min wait" : "wait"}</small></div>
                 </div>
+<<<<<<< HEAD
               </Tilt3D>
+=======
+              </motion.article>
+>>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
             ))}
             {!loading && rides.length === 0 && <div className="empty-state">Ride information is temporarily unavailable.</div>}
           </div>
