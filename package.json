@@ -1,0 +1,21 @@
+{
+  "name": "wonderpark",
+  "private": true,
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n API,WEB \"npm run dev -w @wonderpark/api\" \"npm run dev -w @wonderpark/web\"",
+    "build": "npm run build -w @wonderpark/api && npm run build -w @wonderpark/web",
+    "typecheck": "npm run typecheck -w @wonderpark/api && npm run typecheck -w @wonderpark/web",
+    "test": "npm run test -w @wonderpark/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true,
+    "esbuild@0.25.12": true
+  }
+}
