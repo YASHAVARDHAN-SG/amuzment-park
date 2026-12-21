@@ -13,43 +13,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-<<<<<<< HEAD
   checkout:
     name: Checkout source code
     runs-on: ubuntu-latest
-=======
-  test-and-build:
-    name: Test and build
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: wonderpark
-          POSTGRES_USER: wonderpark
-          POSTGRES_PASSWORD: wonderpark
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U wonderpark -d wonderpark"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
-    env:
-      DATABASE_URL: postgresql://wonderpark:wonderpark@localhost:5432/wonderpark
-      JWT_SECRET: wonderpark-ci-test-secret-at-least-32-characters
-      PARK_TIME_ZONE: America/New_York
-      STRIPE_SECRET_KEY: sk_test_wonderpark_ci
-
->>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-<<<<<<< HEAD
   setup:
     name: Set up Node.js and install dependencies
     runs-on: ubuntu-latest
@@ -198,7 +167,7 @@ jobs:
       - name: Run unit and integration tests
         run: npm test
       - name: API, E2E, and browser tests
-        run: echo 'API coverage is included in npm test; no separate E2E or browser test scripts are configured.'
+        run: echo 'API tests are run by npm test; no separate API or E2E test scripts are configured.'
 
   coverage:
     name: Test coverage
@@ -211,9 +180,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Generate coverage report
+      - name: Generate coverage report and validate threshold
         run: |
-          if npm run | grep -qE '^  test:coverage([[:space:]]|$)'; then npm run test:coverage; else echo 'No coverage script or threshold is configured; coverage validation skipped.'; fi
+          if npm run | grep -qE '^  test:coverage([[:space:]]|$)'; then npm run test:coverage; else echo 'No coverage script or threshold is configured; skipped.'; fi
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@v4
@@ -254,34 +223,7 @@ jobs:
       - name: Validate Docker configuration
         run: |
           if [ -f Dockerfile ] || [ -f apps/api/Dockerfile ] || [ -f apps/web/Dockerfile ]; then
-            echo 'Dockerfile(s) found; image build, scan, and container tests need project-specific build contexts and commands.'
+            echo 'Dockerfile(s) found; image build, scan, and container tests need project-specific commands.'
           else
-            echo 'No Dockerfiles are present; Docker image validation skipped.'
+            echo 'No Dockerfiles are present; Docker image build, scan, and container tests skipped.'
           fi
-=======
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run API tests
-        run: npm test
-
-      - name: Typecheck API and website
-        run: npm run typecheck
-
-      - name: Build API and website
-        run: npm run build
-
-      - name: Upload website build
-        uses: actions/upload-artifact@v4
-        with:
-          name: wonderpark-website
-          path: apps/web/dist/
-          if-no-files-found: error
-          retention-days: 14
->>>>>>> caf36c496d84f9fe8fb364bcc90c430b5fe11d84
