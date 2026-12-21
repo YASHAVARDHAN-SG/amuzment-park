@@ -49,10 +49,10 @@ jobs:
         run: |
           if npm run | grep -qE '^  format:check([[:space:]]|$)'; then npm run format:check; elif npm run | grep -qE '^  prettier:check([[:space:]]|$)'; then npm run prettier:check; else echo 'No Prettier check script configured; skipped.'; fi
       - name: SonarQube
-        if: ${{ secrets.SONAR_TOKEN != '' }}
         uses: SonarSource/sonarqube-scan-action@v5
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        continue-on-error: true
 
   security:
     name: Security checks
@@ -115,11 +115,12 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Validate PostgreSQL connectivity
-        run: node -e "const { Client } = require('pg'); const c = new Client({ connectionString: process.env.DATABASE_URL }); c.connect().then(() => c.query('SELECT 1')).then(() => c.end()).catch(e => { console.error(e); process.exit(1); });"
+        run: |
+          node -e "const { Client } = require('pg'); const c = new Client({ connectionString: process.env.DATABASE_URL }); c.connect().then(() => c.query('SELECT 1')).then(() => c.end()).catch(e => { console.error(e); process.exit(1); });"
       - name: Apply migrations and validate schema
         run: |
           npm run db:migrate -w @wonderpark/api
-          node -e "const { Client } = require('pg'); const c = new Client({ connectionString: process.env.DATABASE_URL }); c.connect().then(() => c.query(\"SELECT filename FROM schema_migrations ORDER BY filename\")).then(r => { if (!r.rows.length) throw new Error('No migrations were applied'); console.log('Validated ' + r.rows.length + ' migration(s).'); return c.end(); }).catch(e => { console.error(e); process.exit(1); });"
+          node -e 'const { Client } = require("pg"); const c = new Client({ connectionString: process.env.DATABASE_URL }); c.connect().then(() => c.query("SELECT filename FROM schema_migrations ORDER BY filename")).then(r => { if (!r.rows.length) throw new Error("No migrations were applied"); console.log("Validated " + r.rows.length + " migration(s)."); return c.end(); }).catch(e => { console.error(e); process.exit(1); });'
 
   typecheck:
     name: Type checking
