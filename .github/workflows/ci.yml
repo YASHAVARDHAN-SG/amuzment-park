@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    name: Test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: wonderpark
+          POSTGRES_USER: wonderpark
+          POSTGRES_PASSWORD: wonderpark
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U wonderpark -d wonderpark"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql://wonderpark:wonderpark@localhost:5432/wonderpark
+      JWT_SECRET: wonderpark-ci-test-secret-at-least-32-characters
+      PARK_TIME_ZONE: America/New_York
+      STRIPE_SECRET_KEY: sk_test_wonderpark_ci
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run API tests
+        run: npm test
+
+      - name: Typecheck API and website
+        run: npm run typecheck
+
+      - name: Build API and website
+        run: npm run build
+
+      - name: Upload website build
+        uses: actions/upload-artifact@v4
+        with:
+          name: wonderpark-website
+          path: apps/web/dist/
+          if-no-files-found: error
+          retention-days: 14
