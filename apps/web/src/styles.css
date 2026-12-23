@@ -338,3 +338,31 @@ h2 { margin: 0; font-family: var(--serif); font-size: clamp(35px, 4vw, 48px); fo
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* Category chips, nearby attractions, ride facts */
+.filter-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.filter-chip { min-height: 32px; padding: 0 14px; border: 1px solid #d9e0d4; border-radius: 999px; color: #3d5c4d; background: #fff; font-size: 10px; font-weight: 600; transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease; }
+.filter-chip:hover { border-color: #8aa18d; transform: translateY(-1px); }
+.filter-chip[aria-pressed="true"] { border-color: var(--forest); color: #fff; background: var(--forest); }
+.ride-filters { margin: 0 0 20px; }
+.ride-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 10px; margin: 0; padding: 10px 14px 13px; border-top: 1px solid #eef0ea; }
+.ride-facts div { display: grid; gap: 3px; }
+.ride-facts dt { color: #879087; font-size: 7px; letter-spacing: .4px; text-transform: uppercase; }
+.ride-facts dd { margin: 0; color: var(--ink); font-size: 10px; font-weight: 600; }
+.map-nearby { margin-top: 19px; }
+.map-nearby-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 11px; }
+.map-nearby-head h3 { margin: 0; font-family: var(--serif); font-size: 22px; font-weight: 400; }
+.nearby-scroll { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(170px, 1fr); gap: 11px; overflow-x: auto; padding-bottom: 5px; }
+.nearby-card { display: grid; gap: 4px; overflow: hidden; padding: 8px 8px 10px; border: 1px solid #e4e6de; border-radius: 8px; color: var(--ink); background: #fff; box-shadow: 0 6px 16px #25312b0c; text-align: left; transition: transform .16s ease, border-color .16s ease; }
+.nearby-card:hover { border-color: #b9c9b6; transform: translateY(-2px); }
+.nearby-card.active { border-color: var(--coral); box-shadow: 0 0 0 2px #e8795f33, 0 6px 16px #25312b0c; }
+.nearby-card img { width: 100%; height: 92px; object-fit: cover; border-radius: 5px; background: #e8f0e9; }
+.nearby-card strong { margin-top: 3px; font-family: var(--serif); font-size: 15px; font-weight: 400; }
+.nearby-card span { color: #7c847d; font-size: 9px; }
+@media (max-width: 640px) {
+  .ride-facts { grid-template-columns: 1fr 1fr; padding: 9px 9px 11px; }
+  .nearby-scroll { grid-auto-columns: minmax(140px, 1fr); }
+  .nearby-card img { height: 78px; }
+  .map-nearby-head h3 { font-size: 19px; }
+}

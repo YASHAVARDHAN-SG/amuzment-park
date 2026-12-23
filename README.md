@@ -36,7 +36,7 @@ The visitor experience also includes an interactive park map and responsive layo
 - **Database:** PostgreSQL
 - **Payments:** Stripe Checkout in test mode
 
-The app is the first phase of a larger cloud-native project. Containerization, infrastructure as code, CI/CD, orchestration, and monitoring are planned future work; cloud deployment is not included in this phase.
+The project is progressing through containerization, infrastructure as code, CI/CD, orchestration, and monitoring. Docker Compose is included for local multi-container runs, and Terraform defines the initial AWS network and app host.
 
 The park planner uses Rive's public demo animation from `cdn.rive.app`; the 3D map and Lottie confirmation animation are bundled with the app. The planner remains usable if the external Rive animation cannot load.
 
@@ -72,3 +72,30 @@ npm test
 ```
 
 The API tests require a configured local PostgreSQL database.
+
+## Run with Docker Compose
+
+Install Docker Desktop, copy `.env.example` to `.env`, and set `JWT_SECRET` and `POSTGRES_PASSWORD` to non-empty values. Then run:
+
+```powershell
+docker compose up --build -d
+```
+
+Open `http://localhost:8080`. The web container routes `/api` requests to the API container, and PostgreSQL data is stored in a named Docker volume. Stop the containers with `docker compose down`; add `-v` only when you intend to delete the local database volume.
+
+## AWS infrastructure with Terraform
+
+Terraform configuration is maintained separately in the sibling `../amuzment-park-infra` repository/folder. It creates a VPC, two public and two isolated private subnets, routing, app and database security groups, a private DB subnet group, and an Amazon Linux EC2 app host with Docker installed. It does not create a managed database or deploy the application.
+
+Install Terraform 1.6+ and configure AWS credentials using the AWS CLI or an IAM role. Copy `terraform.tfvars.example` to `terraform.tfvars`, replace the SSH CIDR with your public IP `/32`, and run:
+
+```powershell
+cd ../amuzment-park-infra
+terraform init
+terraform fmt -check
+terraform validate
+terraform plan
+terraform apply
+```
+
+SSH is closed unless `ssh_allowed_cidr` is configured. Review the plan and AWS costs before applying; destroy the resources with `terraform destroy` when finished.

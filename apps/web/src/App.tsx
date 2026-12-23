@@ -94,6 +94,7 @@ export default function App() {
   const [ticketTypes, setTicketTypes] = useState<TicketType[]>([]);
   const [rides, setRides] = useState<Ride[]>([]);
   const [activeRideId, setActiveRideId] = useState<string | null>(null);
+  const [rideFilter, setRideFilter] = useState("All");
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [summary, setSummary] = useState<AdminSummary | null>(null);
   const [user, setUser] = useState<User | null>(loadStoredUser);
@@ -393,6 +394,8 @@ export default function App() {
   }
 
   const shownRides = summary?.rides ?? rides;
+  const rideCategories = ["All", ...Array.from(new Set(rides.map((ride) => ride.category)))];
+  const filteredRides = rideFilter === "All" ? rides : rides.filter((ride) => ride.category === rideFilter);
   const isStaff = user?.role === "admin" || user?.role === "operator";
   const activeRide = rides.find((ride) => ride.id === activeRideId) ?? rides[0] ?? null;
   const openRides = rides.filter((ride) => ride.status === "open");
@@ -467,7 +470,7 @@ export default function App() {
         {pageMessage && (
           <motion.div className="notice" role="status" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}>
             <span>{pageMessage}</span>
-            <button aria-label="Dismiss message" onClick={() => setPageMessage("")}>Ã—</button>
+            <button aria-label="Dismiss message" onClick={() => setPageMessage("")}>×</button>
           </motion.div>
         )}
         {checkoutCancelled && (
@@ -501,12 +504,12 @@ export default function App() {
           </div>
           <div className="hero-copy-stage">
           <motion.div className="hero-copy" variants={heroCopyVariants} initial="hidden" animate="visible">
-            <motion.p className="eyebrow" variants={heroPieceVariants}><span className="sparkle">âœ¦</span> A PLACE TO FEEL WONDER AGAIN</motion.p>
+            <motion.p className="eyebrow" variants={heroPieceVariants}><span className="sparkle">✦</span> A PLACE TO FEEL WONDER AGAIN</motion.p>
             <motion.h1 variants={heroPieceVariants}>Come for the thrills.<br /><em>Stay for the wonder.</em></motion.h1>
-            <motion.p className="hero-description" variants={heroPieceVariants}>A little more laughter. A little less ordinary. Make room for the kind of day youâ€™ll talk about long after the lights go out.</motion.p>
+            <motion.p className="hero-description" variants={heroPieceVariants}>A little more laughter. A little less ordinary. Make room for the kind of day you’ll talk about long after the lights go out.</motion.p>
             <motion.div className="hero-actions" variants={heroPieceVariants}>
-              <a className="button button-coral" href="#tickets">Plan your visit <span aria-hidden="true">â†’</span></a>
-              <a className="hero-secondary-link" href="#rides">Discover the park <span aria-hidden="true">â†“</span></a>
+              <a className="button button-coral" href="#tickets">Plan your visit <span aria-hidden="true">→</span></a>
+              <a className="hero-secondary-link" href="#rides">Discover the park <span aria-hidden="true">↓</span></a>
             </motion.div>
           </motion.div>
           </div>
@@ -518,10 +521,10 @@ export default function App() {
         </section>
 
         <section className="quick-stats" id="park-highlights" aria-label="Park highlights">
-          <div><span className="stat-icon">âœ¦</span><span><strong>{loading ? "â€”" : ticketTypes.length}</strong><small>Ticket options</small></span></div>
-          <div><span className="stat-icon">â—‰</span><span><strong>{loading ? "â€”" : openRides.length}</strong><small>Rides open now</small></span></div>
-          <div><span className="stat-icon">â—·</span><span><strong>{averageWait === null ? "â€”" : `${averageWait} min`}</strong><small>Average live wait</small></span></div>
-          <div className="weather"><span className="weather-sun">âŒ–</span><span><strong>{loading ? "â€”" : rides.length}</strong><small>Mapped attractions</small></span></div>
+          <div><span className="stat-icon">✦</span><span><strong>{loading ? "—" : ticketTypes.length}</strong><small>Ticket options</small></span></div>
+          <div><span className="stat-icon">◉</span><span><strong>{loading ? "—" : openRides.length}</strong><small>Rides open now</small></span></div>
+          <div><span className="stat-icon">◷</span><span><strong>{averageWait === null ? "—" : `${averageWait} min`}</strong><small>Average live wait</small></span></div>
+          <div className="weather"><span className="weather-sun">☀</span><span><strong>{loading ? "—" : rides.length}</strong><small>Mapped attractions</small></span></div>
         </section>
 
         <section className="section tickets-section reveal-section" id="tickets">
@@ -540,12 +543,12 @@ export default function App() {
                 {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((number) => <option key={number} value={number}>{number} {number === 1 ? "pass" : "passes"}</option>)}
               </select>
             </label>
-            <span className="test-payment-note">Secure checkout Â· Stripe test mode</span>
+            <span className="test-payment-note">Secure checkout · Stripe test mode</span>
           </div>
           {loading ? (
             <motion.div className="ticket-loading-grid" role="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-              <span className="ticket-loading-orbit" aria-hidden="true">âœ¦</span>
-              <span className="loading-caption">Getting the park readyâ€¦</span>
+              <span className="ticket-loading-orbit" aria-hidden="true">✦</span>
+              <span className="loading-caption">Getting the park ready…</span>
             </motion.div>
           ) : (
             <div className="ticket-grid">
@@ -556,7 +559,7 @@ export default function App() {
                   delay={index * 0.08}
                 >
                   <div className="ticket-card-top">
-                    <span className="ticket-icon">{index === 0 ? "â˜¼" : index === 1 ? "âœ¿" : "â˜¾"}</span>
+                    <span className="ticket-icon">{index === 0 ? "☼" : index === 1 ? "✿" : "☾"}</span>
                     <span className="ticket-tag">{index === 1 ? "BEST VALUE" : index === 2 ? "LATE DAY" : "ALL DAY FUN"}</span>
                   </div>
                   <h3>{ticket.name}</h3>
@@ -564,9 +567,9 @@ export default function App() {
                   <div className="ticket-price">{currency.format(ticket.price_cents / 100)}<small> / pass</small></div>
                   {ticket.admissions_per_pass > 1 && <div className="ticket-footnote">Includes {ticket.admissions_per_pass} guest QR passes</div>}
                   <button className={`button ${index === 1 ? "button-dark" : "button-white"}`} disabled={submitting} onClick={() => void bookTicket(ticket)}>
-                    {submitting && selectedTicket?.id === ticket.id ? "Starting checkoutâ€¦" : "Choose this ticket"} <span aria-hidden="true">â†’</span>
+                    {submitting && selectedTicket?.id === ticket.id ? "Starting checkout…" : "Choose this ticket"} <span aria-hidden="true">→</span>
                   </button>
-                  <div className="ticket-footnote">Capacity-limited Â· Select a date above</div>
+                  <div className="ticket-footnote">Capacity-limited · Select a date above</div>
                 </Tilt3D>
               ))}
               {ticketTypes.length === 0 && <div className="empty-state">Ticket options will appear here once the API is connected.</div>}
@@ -574,23 +577,23 @@ export default function App() {
           )}
           <div className="day-planner-slot" ref={plannerViewport.ref}>
             {plannerViewport.visible ? (
-              <Suspense fallback={<div className="day-planner day-planner-loading">Loading your ride plannerâ€¦</div>}>
+              <Suspense fallback={<div className="day-planner day-planner-loading">Loading your ride planner…</div>}>
                 <ParkDayPlanner rides={rides} loading={loading} onSelectRide={focusRideOnMap} />
               </Suspense>
-            ) : <div className="day-planner day-planner-loading">Your ride planner is just around the bendâ€¦</div>}
+            ) : <div className="day-planner day-planner-loading">Your ride planner is just around the bend…</div>}
           </div>
         </section>
 
         <section className="section map-section reveal-section" id="park-map">
           <div className="section-heading">
             <div><p className="eyebrow">YOUR DAY, YOUR WAY</p><h2>Find your way to <em>the fun.</em></h2></div>
-            <p>Pick a ride on the map<br />to see whatâ€™s waiting.</p>
+            <p>Pick a ride on the map<br />to see what’s waiting.</p>
           </div>
           <div className="map-layout">
             <div className="park-map" role="group" aria-label="Interactive park map">
               <div className="park-map-viewport" ref={mapViewport.ref}>
                 {mapViewport.visible ? (
-                  <Suspense fallback={<div className="park-map-fallback">Building your park mapâ€¦</div>}>
+                  <Suspense fallback={<div className="park-map-fallback">Building your park map…</div>}>
                     <ParkMap3D
                       rides={rides}
                       activeRideId={activeRide?.id ?? null}
@@ -600,9 +603,9 @@ export default function App() {
                   </Suspense>
                 ) : <div className="park-map-fallback">Your map is ready to explore.</div>}
               </div>
-              <span className="map-compass" aria-hidden="true">N <b>â†‘</b></span>
+              <span className="map-compass" aria-hidden="true">N <b>↑</b></span>
               <span className="map-legend"><i /> Open <i className="legend-closed" /> Closed</span>
-              <span className="map-interaction-hint">Drag to rotate Â· Scroll to zoom Â· Click a ride</span>
+              <span className="map-interaction-hint">Drag to rotate · Scroll to zoom · Click a ride</span>
             </div>
             <aside className="map-detail" aria-live="polite">
               {activeRide ? (
@@ -613,33 +616,68 @@ export default function App() {
                   </div>
                   <p className="eyebrow">UP NEXT AT WONDERPARK</p>
                   <h3>{activeRide.name}</h3>
-                  <p className="map-detail-category">{activeRide.category}{activeRide.minimum_height_cm ? ` Â· ${activeRide.minimum_height_cm}+ cm` : ""}</p>
+                  <p className="map-detail-category">{activeRide.category}{activeRide.minimum_height_cm ? ` · ${activeRide.minimum_height_cm}+ cm` : ""}</p>
                   <div className="map-wait"><span>Estimated wait</span><strong>{activeRide.status === "open" ? `${activeRide.estimated_wait_mins} min` : "Unavailable"}</strong></div>
                   <div className="map-ride-list" aria-label="Select a ride">
                     {rides.map((ride, index) => (
                       <button className={activeRide.id === ride.id ? "selected" : ""} key={ride.id} onClick={() => setActiveRideId(ride.id)} aria-pressed={activeRide.id === ride.id}>
                         <span className="map-ride-number">{String(index + 1).padStart(2, "0")}</span>
                         <span>{ride.name}</span>
-                        <span className="map-ride-wait">{ride.status === "open" ? `${ride.estimated_wait_mins}m` : "â€”"}</span>
+                        <span className="map-ride-wait">{ride.status === "open" ? `${ride.estimated_wait_mins}m` : "—"}</span>
                       </button>
                     ))}
                     {!loading && rides.length === 0 && <p className="map-empty">Ride locations will appear when park information is available.</p>}
                   </div>
                 </>
               ) : (
-                <div className="map-empty-detail"><span>âœ¦</span><h3>Pick your first adventure.</h3><p>Live ride information will appear here.</p></div>
+                <div className="map-empty-detail"><span>✦</span><h3>Pick your first adventure.</h3><p>Live ride information will appear here.</p></div>
               )}
             </aside>
+          </div>
+          <div className="map-nearby">
+            <div className="map-nearby-head">
+              <h3>Nearby attractions</h3>
+              <div className="filter-chips" role="group" aria-label="Filter nearby attractions">
+                {rideCategories.map((category) => (
+                  <button key={category} type="button" className="filter-chip" aria-pressed={rideFilter === category} onClick={() => setRideFilter(category)}>{category}</button>
+                ))}
+              </div>
+            </div>
+            <div className="nearby-scroll">
+              {filteredRides.map((ride) => {
+                const rideIndex = Math.max(0, rides.findIndex((item) => item.id === ride.id));
+                const image = rideImages[rideIndex % rideImages.length];
+                return (
+                  <button
+                    key={ride.id}
+                    type="button"
+                    className={`nearby-card ${activeRide?.id === ride.id ? "active" : ""}`}
+                    aria-pressed={activeRide?.id === ride.id}
+                    onClick={() => setActiveRideId(ride.id)}
+                  >
+                    <img src={image.src} alt="" loading="lazy" />
+                    <strong>{ride.name}</strong>
+                    <span>{ride.category} · {ride.status === "open" ? `${ride.estimated_wait_mins} min wait` : ride.status === "maintenance" ? "In maintenance" : "Closed"}</span>
+                  </button>
+                );
+              })}
+              {!loading && filteredRides.length === 0 && <p className="map-empty">Ride locations will appear when park information is available.</p>}
+            </div>
           </div>
         </section>
 
         <section className="section rides-section reveal-section" id="rides">
           <div className="section-heading">
             <div><p className="eyebrow">THE PARK IS YOURS</p><h2>Find your <em>next thrill.</em></h2></div>
-            <a className="text-link" href="#rides">See all attractions <span aria-hidden="true">â†—</span></a>
+            <a className="text-link" href="#rides">See all attractions <span aria-hidden="true">↗</span></a>
+          </div>
+          <div className="filter-chips ride-filters" role="group" aria-label="Filter rides by type">
+            {rideCategories.map((category) => (
+              <button key={category} type="button" className="filter-chip" aria-pressed={rideFilter === category} onClick={() => setRideFilter(category)}>{category}</button>
+            ))}
           </div>
           <div className="ride-grid">
-            {rides.map((ride, index) => (
+            {filteredRides.map((ride, index) => (
               <Tilt3D
                 className={`ride-card ride-card-${index + 1}`}
                 key={ride.id}
@@ -652,12 +690,17 @@ export default function App() {
                   <span className={`ride-status ${ride.status}`}><i />{ride.status === "open" ? "Open" : ride.status === "maintenance" ? "In maintenance" : "Closed"}</span>
                 </div>
                 <div className="ride-info">
-                  <div><span className="ride-category">{ride.category}{ride.minimum_height_cm ? ` Â· ${ride.minimum_height_cm}+ cm` : ""}</span><h3>{ride.name}</h3></div>
-                  <div className="wait-time"><strong>{ride.status === "open" ? `${ride.estimated_wait_mins}` : "â€”"}</strong><small>{ride.status === "open" ? "min wait" : "wait"}</small></div>
+                  <div><span className="ride-category">{ride.category}{ride.minimum_height_cm ? ` · ${ride.minimum_height_cm}+ cm` : ""}</span><h3>{ride.name}</h3></div>
+                  <div className="wait-time"><strong>{ride.status === "open" ? `${ride.estimated_wait_mins}` : "—"}</strong><small>{ride.status === "open" ? "min wait" : "wait"}</small></div>
                 </div>
+                <dl className="ride-facts">
+                  <div><dt>Ride type</dt><dd>{ride.category}</dd></div>
+                  <div><dt>Minimum height</dt><dd>{ride.minimum_height_cm ? `${ride.minimum_height_cm} cm` : "Any height"}</dd></div>
+                  <div><dt>Status</dt><dd>{ride.status === "open" ? "Open now" : ride.status === "maintenance" ? "In maintenance" : "Closed"}</dd></div>
+                </dl>
               </Tilt3D>
             ))}
-            {!loading && rides.length === 0 && <div className="empty-state">Ride information is temporarily unavailable.</div>}
+            {!loading && filteredRides.length === 0 && <div className="empty-state">{rides.length === 0 ? "Ride information is temporarily unavailable." : "No rides match this filter right now."}</div>}
           </div>
         </section>
 
@@ -669,19 +712,19 @@ export default function App() {
                 className="text-link"
                 onClick={() => { void loadBookings().catch((error: unknown) => setPageMessage(errorMessage(error))); }}
               >
-                Refresh bookings <span aria-hidden="true">â†»</span>
+                Refresh bookings <span aria-hidden="true">↻</span>
               </button>
             </div>
             {checkoutSucceeded && (
               <motion.div className="inline-success" role="status" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}>
-                <Suspense fallback={<span className="ticket-confirmation-fallback" aria-hidden="true">âœ“</span>}>
+                <Suspense fallback={<span className="ticket-confirmation-fallback" aria-hidden="true">✓</span>}>
                   <TicketLottie reducedMotion={Boolean(prefersReducedMotion)} />
                 </Suspense>
                 <span>You returned from checkout. Tickets appear here only after payment confirmation.</span>
               </motion.div>
             )}
             {bookings.length === 0 ? (
-              <div className="empty-bookings"><span>âœ¦</span><p>Your next park day is waiting.</p><a href="#tickets">Explore tickets â†’</a></div>
+              <div className="empty-bookings"><span>✦</span><p>Your next park day is waiting.</p><a href="#tickets">Explore tickets →</a></div>
             ) : (
               <div className="booking-list">
                 {bookings.map((booking) => (
@@ -698,7 +741,7 @@ export default function App() {
                         disabled={submitting}
                         onClick={() => void resumeCheckout(booking.id)}
                       >
-                        Continue checkout â†’
+                        Continue checkout →
                       </button>
                     )}
                     {booking.tickets.length > 0 && (
@@ -742,17 +785,17 @@ export default function App() {
 
       <footer className="footer">
         <a className="brand footer-brand" href="#"><span className="brand-mark">W</span><span>Wonder<span className="brand-light">Park</span></span></a>
-        <span>Good days, made together. Â© {new Date().getFullYear()} WonderPark</span>
+        <span>Good days, made together. © {new Date().getFullYear()} WonderPark</span>
         <a href="https://unsplash.com" target="_blank" rel="noreferrer">Photography via Unsplash</a>
-        <a href="#tickets">Plan your day â†‘</a>
+        <a href="#tickets">Plan your day ↑</a>
       </footer>
 
       <AnimatePresence>
       {authOpen && (
         <motion.div className="modal-backdrop" role="presentation" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: prefersReducedMotion ? 0 : 0.18 }} onMouseDown={(event) => { if (event.target === event.currentTarget) closeAuth(); }}>
           <motion.section className="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-title" initial={prefersReducedMotion ? false : { opacity: 0, y: 18, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 10, scale: 0.98 }} transition={{ duration: prefersReducedMotion ? 0 : 0.24 }}>
-            <button className="modal-close" aria-label="Close" onClick={closeAuth}>Ã—</button>
-            <span className="modal-sparkle">âœ¦</span>
+            <button className="modal-close" aria-label="Close" onClick={closeAuth}>×</button>
+            <span className="modal-sparkle">✦</span>
             <p className="eyebrow">YOUR NEXT GREAT DAY</p>
             <h2 id="auth-title">
               {adminAuthStep === "google" ? "Admin sign-in." :
@@ -761,7 +804,7 @@ export default function App() {
                     authMode === "register" ? "Let's make it happen." : "Welcome back."}
             </h2>
             <p className="auth-subtitle">
-              {adminAuthStep === "google" ? "Use the Google account assigned admin access. Youâ€™ll verify with an authenticator app next." :
+              {adminAuthStep === "google" ? "Use the Google account assigned admin access. You’ll verify with an authenticator app next." :
                 adminAuthStep === "enroll" ? "Scan this QR with your authenticator app, then enter its six-digit code." :
                   adminAuthStep === "verify" ? "Enter the current six-digit code from your authenticator app." :
                     authMode === "register" ? "Create an account to book tickets and keep your passes close." : "Sign in to find your tickets and park plans."}
@@ -773,13 +816,13 @@ export default function App() {
                   <label>Email address<input name="email" type="email" autoComplete="email" required /></label>
                   <label>Password<input name="password" type="password" autoComplete={authMode === "register" ? "new-password" : "current-password"} minLength={authMode === "register" ? 10 : 1} required /></label>
                   {authMessage && <p className="form-message" role="alert">{authMessage}</p>}
-                  <button className="button button-coral auth-submit" disabled={submitting}>{submitting ? "One momentâ€¦" : authMode === "register" ? "Create your account â†’" : "Sign in â†’"}</button>
+                  <button className="button button-coral auth-submit" disabled={submitting}>{submitting ? "One moment…" : authMode === "register" ? "Create your account →" : "Sign in →"}</button>
                 </form>
                 {authMode === "login" && (
                   <div className="admin-login-prompt">
                     <p>Park administrator?</p>
                     <span>Use Google sign-in with authenticator MFA.</span>
-                    <button className="admin-login-link" type="button" onClick={openAdminSignIn}>Secure admin sign-in <span aria-hidden="true">â†’</span></button>
+                    <button className="admin-login-link" type="button" onClick={openAdminSignIn}>Secure admin sign-in <span aria-hidden="true">→</span></button>
                   </div>
                 )}
                 <p className="auth-switch">{authMode === "register" ? "Already have an account?" : "New to WonderPark?"} <button onClick={() => { setAuthMode(authMode === "register" ? "login" : "register"); setAuthMessage(""); }}>{authMode === "register" ? "Log in" : "Create account"}</button></p>
@@ -805,7 +848,7 @@ export default function App() {
                         />
                       </div>
                     ) : (
-                      <p className="form-message" role="alert">Admin sign-in isnâ€™t configured yet. Add the Google client ID to the projectâ€™s root .env file.</p>
+                      <p className="form-message" role="alert">Admin sign-in isn’t configured yet. Add the Google client ID to the project’s root .env file.</p>
                     )}
                     {authMessage && <p className="form-message" role="alert">{authMessage}</p>}
                     <p className="admin-auth-note">Only an account explicitly promoted for admin access can continue.</p>
@@ -824,7 +867,7 @@ export default function App() {
                     <form onSubmit={(event) => void submitAdminMfa(event)} className="auth-form">
                       <label>Six-digit authenticator code<input name="code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.currentTarget.value.replace(/\D/g, "").slice(0, 6))} required /></label>
                       {authMessage && <p className="form-message" role="alert">{authMessage}</p>}
-                      <button className="button button-coral auth-submit" disabled={submitting || mfaCode.length !== 6}>{submitting ? "Verifyingâ€¦" : "Enable MFA and sign in â†’"}</button>
+                      <button className="button button-coral auth-submit" disabled={submitting || mfaCode.length !== 6}>{submitting ? "Verifying…" : "Enable MFA and sign in →"}</button>
                     </form>
                   </>
                 )}
@@ -832,13 +875,13 @@ export default function App() {
                   <form onSubmit={(event) => void submitAdminMfa(event)} className="auth-form">
                     <label>Six-digit authenticator code<input name="code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={mfaCode} onChange={(event) => setMfaCode(event.currentTarget.value.replace(/\D/g, "").slice(0, 6))} required /></label>
                     {authMessage && <p className="form-message" role="alert">{authMessage}</p>}
-                    <button className="button button-coral auth-submit" disabled={submitting || mfaCode.length !== 6}>{submitting ? "Verifyingâ€¦" : "Verify and sign in â†’"}</button>
+                    <button className="button button-coral auth-submit" disabled={submitting || mfaCode.length !== 6}>{submitting ? "Verifying…" : "Verify and sign in →"}</button>
                   </form>
                 )}
                 {adminAuthStep === "enroll" && !totpSetup && (
-                  <p className="form-message" role="status">Preparing authenticator setupâ€¦</p>
+                  <p className="form-message" role="status">Preparing authenticator setup…</p>
                 )}
-                <button className="admin-back-link" type="button" onClick={returnToVisitorSignIn}>â† Back to visitor sign-in</button>
+                <button className="admin-back-link" type="button" onClick={returnToVisitorSignIn}>← Back to visitor sign-in</button>
               </div>
             )}
           </motion.section>
@@ -858,7 +901,7 @@ function RideEditor({ ride, onSave }: { ride: Ride; onSave: (ride: Ride, status:
       <div><strong>{ride.name}</strong><small>{ride.category}</small></div>
       <label>Status<select value={status} onChange={(event) => setStatus(event.target.value as Ride["status"])}><option value="open">Open</option><option value="maintenance">Maintenance</option><option value="closed">Closed</option></select></label>
       <label>Wait (min)<input type="number" min="0" max="240" value={wait} onChange={(event) => setWait(Number(event.target.value))} /></label>
-      <button className="button button-dark button-small" disabled={saving}>{saving ? "Savingâ€¦" : "Save"}</button>
+      <button className="button button-dark button-small" disabled={saving}>{saving ? "Saving…" : "Save"}</button>
     </form>
   );
 }
@@ -896,7 +939,7 @@ function EntryValidator({ token, onValidated }: { token: string; onValidated: ()
       <div><p className="eyebrow">GATE CHECK-IN</p><h3>Validate a ticket</h3><p>Scan the QR code with a reader or enter its code below.</p></div>
       <form onSubmit={(event) => void validate(event)}>
         <input aria-label="Ticket QR code value" placeholder="Paste scanned ticket code" value={ticketToken} onChange={(event) => setTicketToken(event.target.value)} required />
-        <button className="button button-coral" disabled={checking}>{checking ? "Checkingâ€¦" : "Validate entry"}</button>
+        <button className="button button-coral" disabled={checking}>{checking ? "Checking…" : "Validate entry"}</button>
       </form>
       {message && <p className={`validation-message ${valid ? "success" : "error"}`} role="status">{message}</p>}
     </div>

@@ -714,7 +714,7 @@ export default function ParkMap3D(props: ParkMap3DProps) {
       </Canvas>
       <div className="map-controls" role="group" aria-label="Park map camera">
         <button type="button" onClick={() => orbit.current?.zoom(0.82)} aria-label="Zoom in">+</button>
-        <button type="button" onClick={() => orbit.current?.zoom(1.22)} aria-label="Zoom out">âˆ’</button>
+        <button type="button" onClick={() => orbit.current?.zoom(1.22)} aria-label="Zoom out">−</button>
         <button type="button" className="map-reset" onClick={() => orbit.current?.reset()}>Reset view</button>
       </div>
     </div>

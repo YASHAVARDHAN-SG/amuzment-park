@@ -4,6 +4,12 @@ dist/
 .env.*
 !.env.example
 *.log
+terraform.tfstate
+terraform.tfstate.*
+.terraform/
+.terraform.lock.hcl
+*.tfvars
+!terraform.tfvars.example
 .azure
 README.private.md
 
