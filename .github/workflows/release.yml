@@ -1,0 +1,86 @@
+name: Release WonderPark
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'New release version, for example 1.0.0'
+        required: true
+        type: string
+        default: '1.0.0'
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: wonderpark-production
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      VERSION: ${{ inputs.version }}
+      REPO: wonderpark
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_RELEASE_ROLE_ARN }}
+          aws-region: us-east-1
+          allowed-account-ids: '027401589480'
+      - name: Check ECR tags and Docker host
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && ${#VERSION} -le 40 ]] || exit 1
+          uri=$(aws ecr describe-repositories --repository-names "$REPO" --query 'repositories[0].repositoryUri' --output text)
+          tags=$(aws ecr list-images --repository-name "$REPO" --filter tagStatus=TAGGED --output json)
+          for service in api web; do
+            jq -e --arg tag "$service-$VERSION" 'all(.imageIds[]; .imageTag != $tag)' <<< "$tags" >/dev/null || { echo "::error::Version already published"; exit 1; }
+          done
+          id=$(aws ec2 describe-instances --filters Name=tag:Name,Values=wonderpark-app-host Name=tag:Project,Values=wonderpark Name=instance-state-name,Values=running --query 'Reservations[].Instances[].InstanceId' --output text)
+          [[ "$id" =~ ^i-[a-f0-9]+$ ]] || { echo "::error::Expected one running WonderPark host"; exit 1; }
+          status=$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$id" --query 'InstanceInformationList[0].PingStatus' --output text)
+          [[ "$status" == Online ]] || { echo "::error::Host must be online in Systems Manager"; exit 1; }
+          echo "INSTANCE=$id" >> "$GITHUB_ENV"
+          echo "URI=$uri" >> "$GITHUB_ENV"
+      - name: Build both images from the same application commit
+        run: |
+          for service in api web; do
+            docker build --platform linux/amd64 -f "apps/$service/Dockerfile" \
+              --label "org.opencontainers.image.version=$VERSION" \
+              --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" \
+              -t "$URI:$service-$VERSION" .
+          done
+          echo "Application commit: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish and record immutable image references
+        run: |
+          aws ecr get-login-password | docker login --username AWS --password-stdin "${URI%%/*}"
+          for service in api web; do
+            image="$URI:$service-$VERSION"
+            docker push "$image"
+            ref=$(docker inspect --format '{{index .RepoDigests 0}}' "$image")
+            [[ "${ref%@*}" == "$URI" && "${ref#*@}" =~ ^sha256:[a-f0-9]{64}$ ]] || exit 1
+            echo "${service^^}_IMAGE=$ref" >> "$GITHUB_ENV"
+            echo "$image â†’ $ref" >> "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Deploy and check health
+        run: |
+          printf 'export API_IMAGE=%q WEB_IMAGE=%q\n' "$API_IMAGE" "$WEB_IMAGE" > /tmp/release.sh
+          cat scripts/deploy-app.sh >> /tmp/release.sh
+          jq -n --rawfile script /tmp/release.sh '{commands:[("bash -se <<\u0027WONDERPARK\u0027\n" + $script + "\nWONDERPARK")]}' > /tmp/parameters.json
+          command=$(aws ssm send-command --instance-ids "$INSTANCE" --document-name AWS-RunShellScript --parameters file:///tmp/parameters.json --query Command.CommandId --output text)
+          echo "SSM command $command"
+          for attempt in {1..90}; do
+            sleep 10
+            status=$(aws ssm get-command-invocation --instance-id "$INSTANCE" --command-id "$command" --query Status --output text)
+            case "$status" in
+              Success) exit 0 ;;
+              Pending|InProgress|Delayed) continue ;;
+              *) echo "::error::SSM deployment $status. Inspect command $command"; exit 1 ;;
+            esac
+          done
+          exit 1
